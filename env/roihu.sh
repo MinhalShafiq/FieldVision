@@ -6,7 +6,21 @@
 # pytest, so no virtual environment is needed. The repository's own package is
 # put on PYTHONPATH instead of being pip-installed.
 
-module purge
+# Jobs submitted from the x86 login node inherit its x86_64 MODULEPATH, which
+# would load the CPU-only x86 container on an ARM GPU node and fail. On aarch64,
+# point every module directory at its aarch64 twin and drop any that do not exist.
+if [ "$(uname -m)" = "aarch64" ]; then
+    _fv_paths=""
+    IFS=':' read -ra _fv_dirs <<< "${MODULEPATH}"
+    for _d in "${_fv_dirs[@]}"; do
+        _d="${_d//\/x86_64/\/aarch64}"
+        [ -d "${_d}" ] && _fv_paths="${_fv_paths:+${_fv_paths}:}${_d}"
+    done
+    export MODULEPATH="${_fv_paths}"
+    unset _fv_paths _fv_dirs _d
+fi
+
+module --force purge >/dev/null 2>&1 || true
 module load python-pytorch/2.13
 
 # Repository root: the directory that contains this env/ folder.
