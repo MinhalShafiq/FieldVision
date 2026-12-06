@@ -1,0 +1,6 @@
+# The detector's class set, carried over from FieldVision v1 (see DECISIONS.md).
+# Use BDD100K det_20 category names: pedestrian, rider, car, truck, bus, train,
+# motorcycle, bicycle, traffic light, traffic sign.
+# pedestrian and rider must both be included: the failure definition depends on them.
+classes:
+  - TODO
