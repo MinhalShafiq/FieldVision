@@ -14,6 +14,8 @@ Work in progress. Nothing in this repository is a result yet.
 
 ## Licence
 
-Code: BSD-3-Clause (see `LICENSE`). BDD100K data and anything derived from it
-(weights, corrected labels) are governed by the BDD100K licence: educational,
-research and not-for-profit use only.
+Code: GNU Affero General Public License v3.0 (see `LICENSE`), matching the
+AGPL-3.0 licence of Ultralytics, which the training code depends on.
+
+Data: BDD100K and anything derived from it (trained weights, corrected labels)
+remain under the BDD100K terms and are not covered by the code licence.
