@@ -10,7 +10,7 @@ Entries marked **TODO** still need the value from v1 filled in.
 
 | Decision | Value | Why |
 | --- | --- | --- |
-| Class set | **TODO**: the five v1 classes | **TODO** |
+| Class set | pedestrian, rider, car, truck, bus, bicycle (6 of the 10 BDD100K detection classes) | Pedestrian and rider define a failure. Car, truck and bus are the most frequent road users and keep the detector realistic. Bicycle is kept because it is a vulnerable road user at sidewalk height. Motorcycle, train, traffic light and traffic sign are not used: rare or irrelevant to the failure question. |
 | Input size | 640 px | Carried over from v1 |
 | Architectures | YOLO11s, YOLO11m, one RT-DETR | Two CNN sizes plus a transformer detector, so the monitor is not tied to a single architecture |
 | Training recipe | **TODO**: the frozen adapt\_concat recipe (epochs, optimiser, LR schedule, augmentations, pretrained init) | Carried over from v1 |
