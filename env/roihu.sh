@@ -1,0 +1,31 @@
+# Source this file in every Roihu job and interactive session:
+#   source env/roihu.sh
+#
+# GPU nodes on Roihu are aarch64 (4 x GH200). CSC's python-pytorch module is an
+# Apptainer container that already ships torch, torchrun, ultralytics, mlflow and
+# pytest, so no virtual environment is needed. The repository's own package is
+# put on PYTHONPATH instead of being pip-installed.
+
+module purge
+module load python-pytorch/2.13
+
+# Repository root: the directory that contains this env/ folder.
+export FV_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PYTHONPATH="${FV_ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
+
+# Data, runs and logs live outside git (see .gitignore).
+# Override FV_DATA to point at a shared copy of BDD100K if you have one.
+export FV_DATA="${FV_DATA:-${FV_ROOT}/data}"
+export FV_RUNS="${FV_RUNS:-${FV_ROOT}/runs}"
+export FV_LOGS="${FV_LOGS:-${FV_ROOT}/logs}"
+mkdir -p "${FV_DATA}" "${FV_RUNS}" "${FV_LOGS}"
+
+# Keep ultralytics settings and downloads inside the project, not $HOME (15 GB quota).
+export YOLO_CONFIG_DIR="${FV_ROOT}/.ultralytics"
+mkdir -p "${YOLO_CONFIG_DIR}"
+
+# MLflow tracking store: a local directory, exported to the repo at release time.
+export MLFLOW_TRACKING_URI="file://${FV_ROOT}/mlruns"
+
+# One OpenMP thread per process; dataloader workers provide the parallelism.
+export OMP_NUM_THREADS=1

@@ -9,6 +9,7 @@ data/
 runs/
 mlruns/
 outputs/
+.ultralytics/
 logs/
 *.pt
 *.pth
