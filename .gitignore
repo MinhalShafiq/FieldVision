@@ -4,6 +4,10 @@
 WORKLOG.md
 NOTES*.md
 
+# Decision records and the settled-decisions summary: personal working files
+/decisions/
+/DECISIONS.md
+
 # Data, run outputs and weights live outside git
 /data/
 /runs/

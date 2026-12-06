@@ -1,4 +1,4 @@
-# The detector's class set (see DECISIONS.md). BDD100K det_20 category names.
+# The detector's class set. BDD100K det_20 category names (2018 names are mapped).
 # pedestrian and rider must both stay: the failure definition depends on them.
 # Not used: motorcycle, train, traffic light, traffic sign.
 classes:

@@ -37,7 +37,7 @@ LEGACY_NAMES = {"person": "pedestrian", "bike": "bicycle", "motor": "motorcycle"
 def load_classes(path: Path) -> list[str]:
     classes = yaml.safe_load(path.read_text())["classes"]
     if not classes or any("TODO" in str(c) for c in classes):
-        raise SystemExit(f"{path}: the class list is not filled in yet (see DECISIONS.md)")
+        raise SystemExit(f"{path}: the class list is not filled in yet")
     return list(classes)
 
 
