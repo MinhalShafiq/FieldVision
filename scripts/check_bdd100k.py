@@ -8,6 +8,7 @@ Expected layout (the official zips unpack to this):
     $FV_DATA/bdd100k/images/100k/val/*.jpg      10,000 images
     $FV_DATA/bdd100k/labels/det_20/det_train.json
     $FV_DATA/bdd100k/labels/det_20/det_val.json
+    (or the 2018 release: $FV_DATA/bdd100k/labels/bdd100k_labels_images_{train,val}.json)
 
 Prints image counts, label-entry counts, attribute counts and any labelled image
 whose JPEG is missing. Exits non-zero if anything required is absent.
@@ -31,7 +32,9 @@ def main(argv: list[str] | None = None) -> int:
 
     for split in ("train", "val"):
         img_dir = root / "images" / "100k" / split
-        label_file = root / "labels" / "det_20" / f"det_{split}.json"
+        candidates = [root / "labels" / "det_20" / f"det_{split}.json",
+                      root / "labels" / f"bdd100k_labels_images_{split}.json"]
+        label_file = next((c for c in candidates if c.is_file()), candidates[0])
         if not img_dir.is_dir():
             print(f"MISSING: {img_dir}")
             ok = False
@@ -49,6 +52,7 @@ def main(argv: list[str] | None = None) -> int:
         weather = Counter((e.get("attributes") or {}).get("weather", "undefined") for e in entries)
         with_boxes = sum(1 for e in entries if any("box2d" in l for l in e.get("labels") or []))
 
+        print(f"   labels: {label_file.relative_to(args.data)}")
         print(f"== {split}: {len(images)} images, {len(entries)} label entries, {with_boxes} with boxes")
         print(f"   timeofday: {dict(tod.most_common())}")
         print(f"   weather:   {dict(weather.most_common())}")

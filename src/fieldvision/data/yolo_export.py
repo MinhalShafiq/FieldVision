@@ -61,12 +61,18 @@ def to_yolo_lines(entry: dict, class_index: dict[str, int]) -> list[str]:
 
 
 def export(data_root: Path, split_names: list[str], classes: list[str], out: Path,
-           splits_dir: Path = Path("splits")) -> dict:
+           splits_dir: Path = Path("splits"),
+           splits_config: Path = Path("configs/splits.yaml")) -> dict:
+    """Label files come from configs/splits.yaml, so the 2018 and det_20 releases both work.
+
+    The image pool (train or val) is inferred from each label file's name.
+    """
     bdd = data_root / "bdd100k"
     entries: dict[str, dict] = {}
     image_dir_of: dict[str, Path] = {}
-    for pool in ("train", "val"):
-        for entry in json.loads((bdd / "labels" / "det_20" / f"det_{pool}.json").read_text()):
+    for rel in yaml.safe_load(splits_config.read_text())["label_files"]:
+        pool = "val" if "val" in Path(rel).name else "train"
+        for entry in json.loads((data_root / rel).read_text()):
             entries[entry["name"]] = entry
             image_dir_of[entry["name"]] = bdd / "images" / "100k" / pool
 
@@ -107,10 +113,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--splits", nargs="+", required=True, help="first = train, second = val")
     parser.add_argument("--classes-config", type=Path, default=Path("configs/classes.yaml"))
     parser.add_argument("--splits-dir", type=Path, default=Path("splits"))
+    parser.add_argument("--splits-config", type=Path, default=Path("configs/splits.yaml"))
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
 
-    stats = export(args.data, args.splits, load_classes(args.classes_config), args.out, args.splits_dir)
+    stats = export(args.data, args.splits, load_classes(args.classes_config), args.out,
+                   args.splits_dir, args.splits_config)
     print(json.dumps(stats, indent=2))
     return 0
 

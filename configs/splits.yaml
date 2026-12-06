@@ -4,7 +4,8 @@
 
 seed: 20230660
 
-# BDD100K detection labels (det_20 format), relative to $FV_DATA.
+# BDD100K label files, relative to $FV_DATA. Which release is used is decision
+# D-008; the 2018 release would be bdd100k/labels/bdd100k_labels_images_{train,val}.json.
 label_files:
   - bdd100k/labels/det_20/det_train.json
   - bdd100k/labels/det_20/det_val.json
