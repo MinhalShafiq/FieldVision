@@ -1,0 +1,29 @@
+# Plans, status and personal notes: never committed
+*[Pp]lan*.md
+*[Ss]tatus*.md
+WORKLOG.md
+NOTES*.md
+
+# Data, run outputs and weights live outside git
+data/
+runs/
+mlruns/
+outputs/
+logs/
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
