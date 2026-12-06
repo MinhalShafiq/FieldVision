@@ -1,0 +1,39 @@
+# Split definition for FieldVision. Changing anything here after the manifests are
+# hashed and committed invalidates the sealing, so treat this file as frozen once
+# `python -m fieldvision.data.splits build` has been run and its output committed.
+
+seed: 20230660
+
+# BDD100K detection labels (det_20 format), relative to $FV_DATA.
+label_files:
+  - bdd100k/labels/det_20/det_train.json
+  - bdd100k/labels/det_20/det_val.json
+
+# Attribute predicates. Frames whose attributes match none of these groups
+# (dawn/dusk, foggy, undefined, rainy or snowy night) are excluded everywhere.
+clear_weather: [clear, overcast, partly cloudy]
+
+groups:
+  day_clear:   {timeofday: [daytime], weather: clear_weather}
+  night_clear: {timeofday: [night],   weather: clear_weather}
+  day_rain:    {timeofday: [daytime], weather: [rainy]}
+  day_snow:    {timeofday: [daytime], weather: [snowy]}
+
+# Each group is shuffled with `seed`, then carved in the order listed.
+# A size of `rest` takes everything left. Sealed splits are marked sealed: true.
+splits:
+  day_clear:
+    - {name: det_dev,      size: 2000}
+    - {name: det_train,    size: rest}
+  night_clear:
+    - {name: night_sealed, size: 3000, sealed: true}
+    - {name: night_dev,    size: 2000}
+    - {name: night_calib,  size: rest}
+  day_rain:
+    # Probe sets are never sealed: they are used to estimate failure counts
+    # (and so the expected interval width) before the sealed sets are touched.
+    - {name: rain_probe,   size: 300}
+    - {name: rain_sealed,  size: rest, sealed: true}
+  day_snow:
+    - {name: snow_probe,   size: 300}
+    - {name: snow_sealed,  size: rest, sealed: true}

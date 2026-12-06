@@ -5,12 +5,12 @@ WORKLOG.md
 NOTES*.md
 
 # Data, run outputs and weights live outside git
-data/
-runs/
-mlruns/
-outputs/
-.ultralytics/
-logs/
+/data/
+/runs/
+/mlruns/
+/outputs/
+/.ultralytics/
+/logs/
 *.pt
 *.pth
 *.onnx
