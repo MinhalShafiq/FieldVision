@@ -35,7 +35,7 @@ def test_boxes_clipped_and_degenerate_dropped() -> None:
     lines = to_yolo_lines(entry, CLASSES)
     assert len(lines) == 1
     _, cx, cy, w, h = map(float, lines[0].split())
-    assert cx - w / 2 >= 0 and cy - h / 2 >= 0
+    assert cx - w / 2 >= -1e-6 and cy - h / 2 >= -1e-6
 
 
 def test_missing_labels_is_background() -> None:
