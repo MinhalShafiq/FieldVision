@@ -8,6 +8,8 @@ NOTES*.md
 /data/
 /runs/
 /mlruns/
+/mlflow.db
+/mlartifacts/
 /outputs/
 /.ultralytics/
 /logs/

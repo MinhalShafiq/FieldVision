@@ -38,8 +38,10 @@ mkdir -p "${FV_DATA}" "${FV_RUNS}" "${FV_LOGS}"
 export YOLO_CONFIG_DIR="${FV_ROOT}/.ultralytics"
 mkdir -p "${YOLO_CONFIG_DIR}"
 
-# MLflow tracking store: a local directory, exported to the repo at release time.
-export MLFLOW_TRACKING_URI="file://${FV_ROOT}/mlruns"
+# MLflow tracking store: a SQLite database in the project (the plain-folder
+# backend is deprecated and ultralytics skips tracking with it). Exported to the
+# repository as a committed artifact at release time.
+export MLFLOW_TRACKING_URI="sqlite:///${FV_ROOT}/mlflow.db"
 
 # One OpenMP thread per process; dataloader workers provide the parallelism.
 export OMP_NUM_THREADS=1
