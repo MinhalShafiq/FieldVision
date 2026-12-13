@@ -9,11 +9,13 @@
 # The 30-minute limit caps the cost at 4 GPUs x 0.5 h = 2 GPU-hours = 400 BU.
 #
 # Outputs:
-#   logs/timing/summary.json   seconds and GPU-hours per epoch, per model
-#   logs/timing/gpu_util.csv   GPU utilisation every 5 s (is the GPU waiting for data?)
-#   runs/timing/<model>/       the ultralytics run folders
+#   logs/timing/w<WORKERS>/summary.json   seconds and GPU-hours per epoch, per model
+#   logs/timing/w<WORKERS>/gpu_util.csv   GPU utilisation every 5 s (is the GPU waiting for data?)
+#   runs/timing/w<WORKERS>/<model>/       the ultralytics run folders
 #
 # Submit from the repository root:   sbatch slurm/timing_epoch.sbatch
+# Data-loader workers per GPU (default 16) can be varied to find the bottleneck:
+#   sbatch --export=ALL,WORKERS=64 slurm/timing_epoch.sbatch
 #
 #SBATCH --job-name=fv-timing
 #SBATCH --account=project_2023066
@@ -29,7 +31,9 @@ set -euo pipefail
 cd "${SLURM_SUBMIT_DIR}"
 source env/roihu.sh
 
-OUT="${FV_LOGS}/timing"
+WORKERS="${WORKERS:-16}"
+TAG="w${WORKERS}"
+OUT="${FV_LOGS}/timing/${TAG}"
 mkdir -p "${OUT}"
 STAGE=/dev/shm/fv_timing
 SECONDS=0
@@ -65,21 +69,21 @@ for MODEL in yolo11s yolo11m; do
     echo "== ${MODEL}: 2 epochs on 4 GPUs"
     t0=${SECONDS}
     yolo detect train model="${MODEL}.pt" data="${STAGE}/dataset.yaml" \
-        epochs=2 imgsz=640 batch=64 device=0,1,2,3 workers=16 \
+        epochs=2 imgsz=640 batch=64 device=0,1,2,3 workers="${WORKERS}" \
         close_mosaic=0 plots=False \
-        project="${FV_RUNS}/timing" name="${MODEL}" exist_ok=True
+        project="${FV_RUNS}/timing/${TAG}" name="${MODEL}" exist_ok=True
     echo "${MODEL} wall time: $((SECONDS - t0)) s"
 done
 cd "${SLURM_SUBMIT_DIR}"
 
 echo "== Summary"
-python - "${FV_RUNS}/timing" "${OUT}/summary.json" "${STAGE_S}" \
-    "$(wc -l < "${FV_DATA}/timing/train.txt")" <<'EOF'
+python - "${FV_RUNS}/timing/${TAG}" "${OUT}/summary.json" "${STAGE_S}" \
+    "$(wc -l < "${FV_DATA}/timing/train.txt")" "${WORKERS}" <<'EOF'
 import csv, json, sys
 from pathlib import Path
 runs, out = Path(sys.argv[1]), Path(sys.argv[2])
-stage_s, n_train = int(sys.argv[3]), int(sys.argv[4])
-summary = {"gpus": 4, "imgsz": 640, "batch": 64, "train_images": n_train,
+stage_s, n_train, workers = int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
+summary = {"gpus": 4, "imgsz": 640, "batch": 64, "workers_per_gpu": workers, "train_images": n_train,
            "stage_seconds": stage_s, "models": {}}
 for model in ("yolo11s", "yolo11m"):
     path = runs / model / "results.csv"
