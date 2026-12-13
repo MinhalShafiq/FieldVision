@@ -63,6 +63,7 @@ cd "${FV_DATA}/weights"
 for MODEL in yolo11s yolo11m; do
     echo "== ${MODEL}: 4 single-GPU runs side by side"
     t0=${SECONDS}
+    PIDS=()
     for i in 0 1 2 3; do
         CUDA_VISIBLE_DEVICES=${i} yolo detect train model="${MODEL}.pt" \
             data="${STAGE}/run${i}/dataset.yaml" \
@@ -70,8 +71,11 @@ for MODEL in yolo11s yolo11m; do
             close_mosaic=0 plots=False seed=${i} \
             project="${RUNS}" name="${MODEL}_gpu${i}" exist_ok=True \
             > "${OUT}/${MODEL}_gpu${i}.log" 2>&1 &
+        PIDS+=($!)
     done
-    wait
+    # Wait only for the training runs: a bare `wait` would also wait for the
+    # nvidia-smi logger, which never exits, and idle the node until the time limit.
+    wait "${PIDS[@]}"
     echo "${MODEL}: all 4 runs finished, wall time $((SECONDS - t0)) s"
 done
 cd "${SLURM_SUBMIT_DIR}"
