@@ -39,7 +39,11 @@ fi
 WORKERS=32          # data-loader workers per run; the node has 72 cores per GPU
 
 YOLO_DIR="${FV_DATA}/yolo_det"           # written by fieldvision.data.yolo_export
-STAGE=/dev/shm/fv_det
+# Several 1-GPU jobs can share a node, so images are staged per job. Each run's
+# data folder has a fixed path per run name (a run never trains in two jobs at
+# once), so a resumed run finds its dataset.yaml at the same place.
+STAGE="/dev/shm/fv_det_job${SLURM_JOB_ID}"
+RUN_STAGE=/dev/shm/fv_det_runs
 DET_RUNS="${FV_RUNS}/det"
 KEEP=/projappl/project_2023066/fieldvision/weights   # outside scratch: not purged
 LOG="${FV_LOGS}/train/${SLURM_JOB_ID}"
@@ -52,7 +56,13 @@ python -m fieldvision.data.splits verify --out splits
 nvidia-smi --query-gpu=timestamp,index,utilization.gpu,memory.used --format=csv -l 30 \
     > "${LOG}/gpu_util.csv" &
 SMI_PID=$!
-trap 'kill ${SMI_PID} 2>/dev/null || true; rm -rf "${STAGE}"' EXIT
+STAGED_RUNS=()
+cleanup() {
+    kill "${SMI_PID}" 2>/dev/null || true
+    rm -rf "${STAGE}"
+    for d in "${STAGED_RUNS[@]}"; do rm -rf "${d}"; done
+}
+trap cleanup EXIT
 
 echo "== Stage det_train + det_dev images into RAM"
 t0=${SECONDS}
@@ -76,8 +86,10 @@ for i in "${!SPECS[@]}"; do
 
     # Per-run data folder with a fixed path, so a resumed run finds its data again.
     # Labels are copied per run because ultralytics writes a labels.cache beside them.
-    DATA_DIR="${STAGE}/${NAME}"
+    DATA_DIR="${RUN_STAGE}/${NAME}"
+    rm -rf "${DATA_DIR}"
     mkdir -p "${DATA_DIR}"
+    STAGED_RUNS+=("${DATA_DIR}")
     ln -sfn "${STAGE}/shared_images" "${DATA_DIR}/images"
     cp -r "${YOLO_DIR}/labels" "${DATA_DIR}/"
     cp "${YOLO_DIR}/det_train.txt" "${YOLO_DIR}/det_dev.txt" "${DATA_DIR}/"
