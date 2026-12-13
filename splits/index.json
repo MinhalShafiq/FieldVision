@@ -1,0 +1,82 @@
+{
+  "attribute_counts": {
+    "timeofday": {
+      "dawn/dusk": 5805,
+      "daytime": 41986,
+      "night": 31900,
+      "undefined": 172
+    },
+    "weather": {
+      "clear": 42690,
+      "foggy": 143,
+      "overcast": 10009,
+      "partly cloudy": 5619,
+      "rainy": 5808,
+      "snowy": 6318,
+      "undefined": 9276
+    }
+  },
+  "config_sha256": "01477ea9bbe1465e81d02acb989c3f7361dd4e6c5cf4f801f9df167d640bfe63",
+  "excluded_frames": 19651,
+  "label_files": {
+    "bdd100k_labels_images_train.json": "c1998792e385fd79213187576ca07d5249563d0ab83ae976688ad60668baca9e",
+    "bdd100k_labels_images_val.json": "c835be652f0c002897be51e74deedd16a1dcee0b7230f19c0456fba772f694af"
+  },
+  "splits": {
+    "det_dev": {
+      "count": 2000,
+      "group": "day_clear",
+      "sealed": false,
+      "sha256": "be261d3c0e829df5466357eed2b44e76f3611b27871597704fc4977c381d6542"
+    },
+    "det_train": {
+      "count": 25708,
+      "group": "day_clear",
+      "sealed": false,
+      "sha256": "813603b7caa7cf33256d074c1dfc474640889383a78c8fc8fa41646e2a9357a4"
+    },
+    "night_calib": {
+      "count": 21302,
+      "group": "night_clear",
+      "sealed": false,
+      "sha256": "acdcc00d6674df55fbda869d44d28c2ca1ba553b43c459488baebeeefd4df28c"
+    },
+    "night_dev": {
+      "count": 2000,
+      "group": "night_clear",
+      "sealed": false,
+      "sha256": "04152dcf7a23fdd2e1018484c09d6f7d61cc80098efdc20a1e4fbcb02b682350"
+    },
+    "night_sealed": {
+      "count": 3000,
+      "group": "night_clear",
+      "sealed": true,
+      "sha256": "56435424ccdac143576c68ce3dd67f1246cf8f2e28bbb2ebb3f2a1a6e83a5f05"
+    },
+    "rain_probe": {
+      "count": 300,
+      "group": "day_rain",
+      "sealed": false,
+      "sha256": "e88defe063ae182d14082e7d8f0e3aa2e5e7528f9f924c7dffc1ff257724e3d9"
+    },
+    "rain_sealed": {
+      "count": 2618,
+      "group": "day_rain",
+      "sealed": true,
+      "sha256": "3a75d558e2224afdae1d24c52c26951a62edcc3f405759566370c41524c8354f"
+    },
+    "snow_probe": {
+      "count": 300,
+      "group": "day_snow",
+      "sealed": false,
+      "sha256": "57e5c57fbf76842b49c8eef40996d43b184bd94ede067d21af19d736a2486b70"
+    },
+    "snow_sealed": {
+      "count": 2984,
+      "group": "day_snow",
+      "sealed": true,
+      "sha256": "4e2d1172160109dcfd32ca0b05868fcf9a98dfbfdd36cffd502715be32232d34"
+    }
+  },
+  "total_frames": 79863
+}
