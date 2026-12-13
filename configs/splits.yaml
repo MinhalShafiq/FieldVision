@@ -4,11 +4,12 @@
 
 seed: 20230660
 
-# BDD100K label files, relative to $FV_DATA: the 2020 det_20 release, or the 2018
-# release, which would be bdd100k/labels/bdd100k_labels_images_{train,val}.json.
+# BDD100K label files, relative to $FV_DATA. The 2018 release (Zenodo record
+# 7332349) is used: the 2020 det_20 release has had no working official download
+# since 2026, so 2018 is the version anyone reproducing this work can obtain.
 label_files:
-  - bdd100k/labels/det_20/det_train.json
-  - bdd100k/labels/det_20/det_val.json
+  - bdd100k/labels/bdd100k_labels_images_train.json
+  - bdd100k/labels/bdd100k_labels_images_val.json
 
 # Attribute predicates. Frames whose attributes match none of these groups
 # (dawn/dusk, foggy, undefined, rainy or snowy night) are excluded everywhere.
