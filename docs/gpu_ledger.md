@@ -2,16 +2,17 @@
 
 Billing: 200 GPU BU per GPU-hour. Budget: 10,000 BU (50.0 GPU-hours).
 
-**Used: 34.54 GPU-hours = 6,909 BU (69.1% of budget). Remaining: 3,091 BU = 15.5 GPU-hours.**
+**Used: 37.16 GPU-hours = 7,431 BU (74.3% of budget). Remaining: 2,569 BU = 12.8 GPU-hours.**
 
 ## By stage
 
 | Stage | Jobs | GPU-hours | BU |
 | --- | ---: | ---: | ---: |
+| scaling | 1 | 1.56 | 313 |
 | stage0 | 2 | 0.07 | 14 |
 | test | 2 | 0.08 | 17 |
 | timing | 3 | 1.22 | 245 |
-| train | 9 | 33.16 | 6,633 |
+| train | 11 | 34.21 | 6,843 |
 
 ## Jobs
 
@@ -33,3 +34,6 @@ Billing: 200 GPU BU per GPU-hour. Budget: 10,000 BU (50.0 GPU-hours).
 | 3962775 | fv-train | gpumedium | 1 | 2.922 | 584.3 | COMPLETED | 2026-12-14T01:30:10 |
 | 3962776 | fv-train | gpumedium | 1 | 6.463 | 1,292.7 | COMPLETED | 2026-12-14T01:30:10 |
 | 3962783 | fv-train | gpumedium | 1 | 0.002 | 0.3 | COMPLETED | 2026-12-14T14:12:32 |
+| 3974712 | fv-train | gpumedium | 1 | 0.531 | 106.2 | RUNNING | 2026-12-14T19:06:04 |
+| 3974713 | fv-train | gpumedium | 1 | 0.518 | 103.7 | RUNNING | 2026-12-14T19:06:50 |
+| 3974720 | fv-scaling | gpumedium | 4 | 1.563 | 312.7 | COMPLETED | 2026-12-14T19:13:53 |
