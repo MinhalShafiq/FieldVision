@@ -67,6 +67,7 @@ def export(data_root: Path, split_names: list[str], classes: list[str], out: Pat
 
     The image pool (train or val) is inferred from each label file's name.
     """
+    data_root = data_root.resolve()  # symlinks must be absolute to work from out/
     bdd = data_root / "bdd100k"
     entries: dict[str, dict] = {}
     image_dir_of: dict[str, Path] = {}

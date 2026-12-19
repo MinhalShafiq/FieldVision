@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from fieldvision.data.yolo_export import IMAGE_H, IMAGE_W, to_yolo_lines
@@ -40,3 +42,27 @@ def test_boxes_clipped_and_degenerate_dropped() -> None:
 
 def test_missing_labels_is_background() -> None:
     assert to_yolo_lines({"name": "x.jpg"}, CLASSES) == []
+
+
+def test_image_links_work_with_relative_data_path(tmp_path, monkeypatch) -> None:
+    import json
+
+    from fieldvision.data.splits import INDEX_NAME, file_sha256
+    from fieldvision.data.yolo_export import export
+
+    images = tmp_path / "data" / "bdd100k" / "images" / "100k" / "train"
+    images.mkdir(parents=True)
+    (images / "a.jpg").write_bytes(b"jpg")
+    labels = tmp_path / "data" / "labels.json"
+    labels.write_text(json.dumps([{"name": "a.jpg", "labels": [_box("car", 0, 0, 10, 10)]}]))
+    config = tmp_path / "splits.yaml"
+    config.write_text("label_files: [labels.json]\n")
+    splits = tmp_path / "splits"
+    splits.mkdir()
+    (splits / "s.txt").write_text("a.jpg\n")
+    meta = {"sha256": file_sha256(splits / "s.txt"), "sealed": False}
+    (splits / INDEX_NAME).write_text(json.dumps({"splits": {"s": meta}}))
+
+    monkeypatch.chdir(tmp_path)
+    export(Path("data"), ["s"], ["car"], Path("out"), Path("splits"), Path("splits.yaml"))
+    assert (tmp_path / "out" / "images" / "a.jpg").read_bytes() == b"jpg"
