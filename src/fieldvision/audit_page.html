@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FieldVision label audit</title>
+<style>
+  :root { --bg:#16181d; --panel:#1f2229; --line:#333844; --text:#e6e8ec; --dim:#9aa0ab; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif;
+         display:flex; height:100vh; overflow:hidden; }
+  #view { flex:1; overflow:auto; position:relative; }
+  canvas { display:block; cursor:crosshair; }
+  #side { width:360px; background:var(--panel); border-left:1px solid var(--line);
+          padding:12px; overflow-y:auto; }
+  h1 { font-size:15px; margin:0 0 4px; }
+  .dim { color:var(--dim); }
+  .bar { height:6px; background:var(--line); border-radius:3px; margin:6px 0 10px; }
+  .bar > div { height:100%; background:#4caf7a; border-radius:3px; }
+  button { background:#2c313b; color:var(--text); border:1px solid var(--line); border-radius:4px;
+           padding:5px 9px; cursor:pointer; font:inherit; }
+  button:hover { background:#353b47; }
+  button.primary { background:#2e6b4c; border-color:#3d8a63; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0; }
+  #boxes { margin:8px 0; }
+  .b { padding:4px 6px; border-radius:4px; margin:2px 0; cursor:pointer; display:flex;
+       justify-content:space-between; gap:6px; }
+  .b.sel { outline:2px solid #fff; }
+  .b small { color:var(--dim); }
+  select, textarea { background:#2c313b; color:var(--text); border:1px solid var(--line);
+                     border-radius:4px; font:inherit; }
+  textarea { width:100%; height:48px; }
+  kbd { background:#2c313b; border:1px solid var(--line); border-radius:3px; padding:0 4px;
+        font-size:12px; }
+  #help td { padding:1px 6px 1px 0; vertical-align:top; }
+  #msg { min-height:20px; color:#f0b44c; }
+  .tag { padding:0 5px; border-radius:3px; font-size:12px; }
+</style>
+</head>
+<body>
+<div id="view"><canvas id="c"></canvas></div>
+<div id="side">
+  <h1>Label audit, pass <span id="pass"></span></h1>
+  <div class="dim">Prediction-blind: only the original labels are shown.</div>
+  <div class="bar"><div id="prog"></div></div>
+  <div><b id="count"></b> <span class="dim" id="name"></span></div>
+  <div id="status" class="dim"></div>
+  <div class="row">
+    <button id="prev">◀ Prev</button><button id="next">Next ▶</button>
+    <button id="nextTodo">Next unaudited</button>
+  </div>
+  <div class="row">
+    New missing box: <button id="clsP">Pedestrian (P)</button><button id="clsR">Rider (R)</button>
+  </div>
+  <div id="msg"></div>
+  <div id="boxes"></div>
+  <div id="detail"></div>
+  <div style="margin-top:8px">Notes (optional)</div>
+  <textarea id="notes"></textarea>
+  <div class="row"><button class="primary" id="save">Save &amp; next (Enter)</button></div>
+  <table id="help" class="dim">
+    <tr><td><b>Click</b></td><td>select a box</td></tr>
+    <tr><td><b>Drag</b></td><td>add a missing person (class shown above)</td></tr>
+    <tr><td><kbd>1</kbd></td><td>OK (correct as labelled)</td></tr>
+    <tr><td><kbd>2</kbd></td><td>Spurious (no person there)</td></tr>
+    <tr><td><kbd>3</kbd></td><td>Wrong class (choose the right one); on a non-person box: "is actually a person"</td></tr>
+    <tr><td><kbd>4</kbd></td><td>Misplaced: then drag the corrected box</td></tr>
+    <tr><td><kbd>P</kbd> <kbd>R</kbd></td><td>class for new boxes / change a selected missing box</td></tr>
+    <tr><td><kbd>Del</kbd></td><td>remove the selected missing box</td></tr>
+    <tr><td><kbd>H</kbd></td><td>hide all boxes (look for unlabelled people)</td></tr>
+    <tr><td><kbd>O</kbd></td><td>show or hide the non-person boxes</td></tr>
+    <tr><td><kbd>+</kbd> <kbd>-</kbd></td><td>zoom</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>save and go to the next unaudited image</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>previous / next image</td></tr>
+  </table>
+  <p class="dim">Rules: a person is labelled if at least 24×24 px or clearly identifiable.
+  A rider is a person on a bicycle or motorcycle. Occluded people are boxed at their visible
+  extent. Misplaced means the right box would overlap the existing one by less than about 70% (IoU &lt; 0.7).</p>
+</div>
+<script>
+const COLORS = { ok:"#4cd07d", spurious:"#ff5252", wrong_class:"#ffa726", misplaced:"#e040fb",
+                 other:"#8a8f99", missing:"#ffee58", fixed:"#40c4ff" };
+const CLASSES = ["pedestrian","rider","car","truck","bus","bicycle"];
+const S = { names:[], done:new Set(), i:0, item:null, boxes:[], missing:[], sel:null,
+            mode:null, cls:"pedestrian", hide:false, others:true, zoom:1, img:new Image(),
+            t0:0, dirty:false, drag:null };
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const $ = id => document.getElementById(id);
+
+function scale() {
+  const fit = Math.min(1, ($("view").clientWidth - 4) / 1280);
+  return fit * S.zoom;
+}
+async function api(path, body) {
+  const r = await fetch(path, body ? { method:"POST", headers:{"Content-Type":"application/json"},
+                                        body:JSON.stringify(body) } : {});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function init() {
+  const st = await api("/api/state");
+  S.names = st.names; S.done = new Set(st.done); $("pass").textContent = st.pass;
+  const first = S.names.findIndex(n => !S.done.has(n));
+  await load(first < 0 ? 0 : first);
+}
+async function load(i) {
+  if (S.dirty && !confirm("This image has unsaved changes. Leave it?")) return;
+  S.i = (i + S.names.length) % S.names.length;
+  const it = await api("/api/item?name=" + encodeURIComponent(S.names[S.i]));
+  S.item = it; S.sel = null; S.mode = null; S.dirty = false;
+  const rec = it.record;
+  S.boxes = it.boxes.map(b => {
+    const v = rec ? rec.boxes.find(x => x.id === b.id) : null;
+    return { ...b, verdict: v ? v.verdict : "ok", new_category: v ? v.new_category : null,
+             new_box: v ? v.new_box : null };
+  });
+  S.missing = rec ? rec.missing.map(m => ({ ...m })) : [];
+  $("notes").value = rec ? rec.notes : "";
+  S.img = new Image();
+  S.img.onload = () => { S.t0 = performance.now(); draw(); };
+  S.img.src = "/img?name=" + encodeURIComponent(it.name);
+  side();
+}
+function draw() {
+  const s = scale();
+  cv.width = Math.round(1280 * s); cv.height = Math.round(720 * s);
+  ctx.drawImage(S.img, 0, 0, cv.width, cv.height);
+  if (S.hide) return;
+  const rect = (b, color, dash, width, label) => {
+    ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = width || 2;
+    ctx.strokeRect(b[0]*s, b[1]*s, (b[2]-b[0])*s, (b[3]-b[1])*s);
+    if (label) { ctx.setLineDash([]); ctx.font = "12px system-ui"; ctx.fillStyle = color;
+                 ctx.fillText(label, b[0]*s + 2, Math.max(11, b[1]*s - 3)); }
+  };
+  S.boxes.forEach((b, k) => {
+    const sel = S.sel && S.sel.kind === "box" && S.sel.k === k;
+    if (!b.person) {
+      if (!S.others && b.verdict === "ok" && !sel) return;
+      const c = b.verdict === "wrong_class" ? COLORS.wrong_class : COLORS.other;
+      rect(b.box, sel ? "#fff" : c, [4,3], sel ? 3 : 1,
+           b.verdict === "wrong_class" ? `${b.category}→${b.new_category}` : (sel ? b.category : ""));
+      return;
+    }
+    const c = COLORS[b.verdict];
+    const lab = b.verdict === "wrong_class" ? `${b.category}→${b.new_category}` : b.category;
+    rect(b.box, sel ? "#fff" : c, b.verdict === "spurious" || b.verdict === "misplaced" ? [6,4] : [],
+         sel ? 3 : 2, lab);
+    if (b.verdict === "misplaced" && b.new_box) rect(b.new_box, COLORS.fixed, [], 2, "corrected");
+  });
+  S.missing.forEach((m, k) => {
+    const sel = S.sel && S.sel.kind === "missing" && S.sel.k === k;
+    rect(m.box, sel ? "#fff" : COLORS.missing, [], sel ? 3 : 2, "missing " + m.category);
+  });
+  if (S.drag && S.drag.moved) {
+    const d = S.drag;
+    rect([Math.min(d.x0,d.x1), Math.min(d.y0,d.y1), Math.max(d.x0,d.x1), Math.max(d.y0,d.y1)],
+         S.mode === "misplaced" ? COLORS.fixed : COLORS.missing, [3,3], 1);
+  }
+}
+function side() {
+  const n = S.names.length;
+  $("count").textContent = `${S.done.size} / ${n} audited`;
+  $("prog").style.width = (100 * S.done.size / n) + "%";
+  $("name").textContent = `#${S.i + 1} ${S.names[S.i]}`;
+  $("status").textContent = (S.item && S.item.record ? "Saved earlier (editing will overwrite)." :
+                             "Not audited yet.") + (S.dirty ? " Unsaved changes." : "");
+  $("clsP").style.outline = S.cls === "pedestrian" ? "2px solid #fff" : "";
+  $("clsR").style.outline = S.cls === "rider" ? "2px solid #fff" : "";
+  const persons = S.boxes.map((b, k) => [b, k]).filter(([b]) => b.person);
+  const flagged = S.boxes.map((b, k) => [b, k]).filter(([b]) => !b.person && b.verdict !== "ok");
+  let h = `<div class="dim">${persons.length} person box(es), ${S.boxes.length - persons.length} other, ${S.missing.length} added missing</div>`;
+  for (const [b, k] of persons.concat(flagged)) {
+    const sel = S.sel && S.sel.kind === "box" && S.sel.k === k ? " sel" : "";
+    h += `<div class="b${sel}" data-k="${k}"><span>${b.category} <small>#${b.id}</small></span>
+          <span class="tag" style="background:${COLORS[b.verdict]};color:#111">${b.verdict}</span></div>`;
+  }
+  S.missing.forEach((m, k) => {
+    const sel = S.sel && S.sel.kind === "missing" && S.sel.k === k ? " sel" : "";
+    h += `<div class="b${sel}" data-m="${k}"><span>missing ${m.category}</span>
+          <span class="tag" style="background:${COLORS.missing};color:#111">missing</span></div>`;
+  });
+  $("boxes").innerHTML = h;
+  $("boxes").querySelectorAll(".b").forEach(el => el.onclick = () => {
+    S.sel = el.dataset.k !== undefined ? { kind:"box", k:+el.dataset.k } : { kind:"missing", k:+el.dataset.m };
+    S.mode = null; draw(); side();
+  });
+  let d = "";
+  if (S.sel && S.sel.kind === "box") {
+    const b = S.boxes[S.sel.k];
+    if (b.verdict === "wrong_class") {
+      const opts = b.person ? CLASSES.filter(c => c !== b.category) : ["pedestrian","rider"];
+      d = `Correct class: <select id="nc">${opts.map(c =>
+            `<option ${c === b.new_category ? "selected" : ""}>${c}</option>`).join("")}</select>`;
+    }
+    if (b.verdict === "misplaced")
+      d = b.new_box ? "Corrected box drawn (drag again to redo)." : "<b>Drag the corrected box on the image.</b>";
+  }
+  $("detail").innerHTML = d;
+  if ($("nc")) $("nc").onchange = e => { S.boxes[S.sel.k].new_category = e.target.value; touch(); };
+}
+function touch() { S.dirty = true; draw(); side(); }
+function setVerdict(v) {
+  if (!S.sel || S.sel.kind !== "box") return msg("Select a box first.");
+  const b = S.boxes[S.sel.k];
+  if (!b.person && !(v === "ok" || v === "wrong_class"))
+    return msg("Non-person boxes can only be OK or 'actually a person' (3).");
+  b.verdict = v;
+  b.new_category = v === "wrong_class" ? (b.person ? (b.category === "pedestrian" ? "rider" : "pedestrian") : "pedestrian") : null;
+  if (v !== "misplaced") b.new_box = null;
+  S.mode = v === "misplaced" ? "misplaced" : null;
+  touch();
+}
+function msg(t) { $("msg").textContent = t; if (t) setTimeout(() => { if ($("msg").textContent === t) $("msg").textContent = ""; }, 4000); }
+function pt(e) { const r = cv.getBoundingClientRect(), s = scale();
+  return [Math.min(1280, Math.max(0, (e.clientX - r.left) / s)), Math.min(720, Math.max(0, (e.clientY - r.top) / s))]; }
+cv.onmousedown = e => { const [x, y] = pt(e); S.drag = { x0:x, y0:y, x1:x, y1:y, moved:false }; };
+window.onmousemove = e => { if (!S.drag) return; const [x, y] = pt(e);
+  S.drag.x1 = x; S.drag.y1 = y; S.drag.moved = Math.abs(x - S.drag.x0) * scale() > 4 || Math.abs(y - S.drag.y0) * scale() > 4; draw(); };
+window.onmouseup = e => {
+  if (!S.drag) return; const d = S.drag; S.drag = null;
+  if (d.moved) {
+    const box = [Math.min(d.x0,d.x1), Math.min(d.y0,d.y1), Math.max(d.x0,d.x1), Math.max(d.y0,d.y1)].map(v => Math.round(v * 10) / 10);
+    if (box[2] - box[0] < 2 || box[3] - box[1] < 2) return draw();
+    if (S.mode === "misplaced" && S.sel && S.sel.kind === "box") {
+      S.boxes[S.sel.k].new_box = box; S.mode = null;
+    } else {
+      S.missing.push({ category:S.cls, box }); S.sel = { kind:"missing", k:S.missing.length - 1 };
+    }
+    return touch();
+  }
+  if (e.target !== cv) return draw();
+  const [x, y] = [d.x0, d.y0], hits = [];
+  const inside = b => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+  const area = b => (b[2] - b[0]) * (b[3] - b[1]);
+  if (!S.hide) {
+    S.boxes.forEach((b, k) => { if ((b.person || S.others || b.verdict !== "ok") && inside(b.box)) hits.push([area(b.box), { kind:"box", k }]); });
+    S.missing.forEach((m, k) => { if (inside(m.box)) hits.push([area(m.box), { kind:"missing", k }]); });
+  }
+  hits.sort((a, b) => a[0] - b[0]);
+  S.sel = hits.length ? hits[0][1] : null; S.mode = null; draw(); side();
+};
+async function save() {
+  for (const b of S.boxes) if (b.verdict === "misplaced" && !b.new_box)
+    return msg(`Box #${b.id} is marked misplaced but has no corrected box yet.`);
+  const rec = { image:S.item.name, notes:$("notes").value,
+    seconds_on_image:(performance.now() - S.t0) / 1000,
+    boxes:S.boxes.map(b => ({ id:b.id, verdict:b.verdict,
+      ...(b.verdict === "wrong_class" ? { new_category:b.new_category } : {}),
+      ...(b.verdict === "misplaced" ? { new_box:b.new_box } : {}) })),
+    missing:S.missing };
+  try { await api("/api/save", rec); } catch (err) { return msg("Not saved: " + err.message); }
+  S.done.add(S.item.name); S.dirty = false;
+  const nxt = S.names.findIndex((n, j) => j > S.i && !S.done.has(n));
+  const any = S.names.findIndex(n => !S.done.has(n));
+  if (nxt < 0 && any < 0) { msg("All images audited. Thank you!"); return side(); }
+  load(nxt >= 0 ? nxt : any);
+}
+document.onkeydown = e => {
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") { if (e.key === "Escape") e.target.blur(); return; }
+  const k = e.key;
+  if (k === "1") setVerdict("ok"); else if (k === "2") setVerdict("spurious");
+  else if (k === "3") setVerdict("wrong_class"); else if (k === "4") setVerdict("misplaced");
+  else if (k === "p" || k === "P" || k === "r" || k === "R") {
+    const c = k.toLowerCase() === "p" ? "pedestrian" : "rider";
+    if (S.sel && S.sel.kind === "missing") { S.missing[S.sel.k].category = c; touch(); } else { S.cls = c; side(); }
+  }
+  else if ((k === "Delete" || k === "Backspace") && S.sel && S.sel.kind === "missing") {
+    S.missing.splice(S.sel.k, 1); S.sel = null; touch(); }
+  else if (k === "h" || k === "H") { S.hide = !S.hide; draw(); }
+  else if (k === "o" || k === "O") { S.others = !S.others; draw(); }
+  else if (k === "+" || k === "=") { S.zoom = Math.min(3, S.zoom + 0.25); draw(); }
+  else if (k === "-") { S.zoom = Math.max(0.5, S.zoom - 0.25); draw(); }
+  else if (k === "Enter") { e.preventDefault(); save(); }
+  else if (k === "ArrowRight") load(S.i + 1); else if (k === "ArrowLeft") load(S.i - 1);
+  else return;
+  e.preventDefault();
+};
+$("prev").onclick = () => load(S.i - 1); $("next").onclick = () => load(S.i + 1);
+$("nextTodo").onclick = () => { const j = S.names.findIndex(n => !S.done.has(n)); if (j >= 0) load(j); };
+$("clsP").onclick = () => { S.cls = "pedestrian"; side(); }; $("clsR").onclick = () => { S.cls = "rider"; side(); };
+$("save").onclick = save; $("notes").oninput = () => { S.dirty = true; };
+window.onresize = draw;
+window.onbeforeunload = e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } };
+window.audit = { S, scale };  // for automated UI tests
+init().catch(err => msg("Error: " + err.message));
+</script>
+</body>
+</html>
