@@ -8,7 +8,7 @@
 #   module load anaconda/2024.06
 #   conda create -p "$HOME/envs/fieldvision" python=3.12
 #   pip install torch==2.13.0 torchvision --index-url https://download.pytorch.org/whl/cu126
-#   pip install ultralytics==8.4.130 mlflow==3.15.2 pytest pyyaml
+#   pip install ultralytics==8.4.130 mlflow==3.15.2 pytest pyyaml xgboost==3.5.0
 #
 # Override FV_ENV to use an environment somewhere else.
 
@@ -32,6 +32,11 @@ mkdir -p "${FV_DATA}" "${FV_RUNS}" "${FV_LOGS}"
 # Keep ultralytics settings and downloads inside the project.
 export YOLO_CONFIG_DIR="${FV_ROOT}/.ultralytics"
 mkdir -p "${YOLO_CONFIG_DIR}"
+
+# torch.hub cache (DINOv2 code and weights), inside the project so GPU jobs
+# find it without internet access.
+export TORCH_HOME="${FV_ROOT}/.torch"
+mkdir -p "${TORCH_HOME}"
 
 # MLflow tracking store: the same SQLite database as on Roihu.
 export MLFLOW_TRACKING_URI="sqlite:///${FV_ROOT}/mlflow.db"
