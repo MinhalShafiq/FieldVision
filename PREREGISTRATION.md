@@ -324,4 +324,69 @@ Stated here so that none of them can be mistaken for a post-hoc change:
 
 ## Amendments
 
-None.
+### Amendment 1 (2026-12-23): GPU tree monitor and a pre-specified settings search
+
+**State when written:**
+- No monitor or baseline has been trained or scored on any split.
+- No sealed split has been opened.
+- The only model outputs computed are detections, neck features and DINOv2
+  embeddings on non-sealed splits.
+
+**Reasons:**
+1. **The GPU rule.** Every model computation in this project runs on a GPU. The
+   registered Monitor 1 (scikit-learn `HistGradientBoostingClassifier`) has no
+   GPU implementation.
+2. **Best settings, chosen fairly.** Both learned monitors should use the best
+   settings that can be found without touching evaluation data, rather than
+   library defaults.
+
+**Changes to section 5:**
+
+- **Monitor 1 (method 7)** becomes **XGBoost 3.5.0** trained on the GPU:
+  - `device="cuda"`, `tree_method="hist"`, `objective="binary:logistic"`,
+    `eval_metric="logloss"`
+  - `scale_pos_weight` = non-failures ÷ failures in its training data
+  - up to 2,000 trees, with early stopping after 50 rounds without improvement
+  - `random_state` 20230660
+  - **Inputs:** the same 39 features.
+  - **Settings searched:** all 128 combinations of `max_depth` {3, 5, 7, 9} ×
+    `learning_rate` {0.03, 0.1} × `min_child_weight` {1, 10} × `subsample`
+    {0.7, 1.0} × `colsample_bytree` {0.7, 1.0} × `reg_lambda` {1, 10}.
+- **Monitor 2 (method 8)** keeps its inputs, AdamW, class-weighted binary
+  cross-entropy, batch 256 and at most 100 epochs. Also fixed:
+  - **Inputs are standardised:** z-scores using the training data's mean and
+    standard deviation.
+  - **Early stopping:** patience of 10 epochs on validation loss, restoring the
+    best epoch.
+  - **Settings searched:** all 48 combinations of hidden layers {1, 2, 3} × width
+    {256, 512} × dropout {0.1, 0.3} × learning rate {3e-4, 1e-3} × weight decay
+    {1e-4, 1e-2}. The registered 2 × 256 setting is one of them.
+  - **Seeds:** the search uses seed 0. The final monitor is trained with seeds
+    0–4 and scores frames with the mean prediction, as registered.
+
+**How the best settings are chosen, for each monitor separately:**
+
+1. **Data:** only the **90% training part of night_calib**. The 10% held-out
+   part, night_dev and every sealed split take no part in the search.
+2. **Folds:** that part is divided into 5 stratified folds (scikit-learn
+   `StratifiedKFold`, shuffled, seed 20230660).
+3. **Training within a fold:** each combination is trained on 4 folds and scored
+   on the fifth. Early stopping uses a stratified 10% slice of the 4 training
+   folds (seed 20230660), never the scored fold.
+4. **Ranking:** combinations are ranked by **mean recall at 5% FPR** over the 5
+   scored folds, the primary endpoint.
+   - **Ties:** combinations within 0.001 of the best are separated by mean AUROC,
+     then by the simpler model (shallower trees, or fewer parameters).
+5. **Final fit:** the winner is retrained on the whole 90% part, with early
+   stopping on the 10% held-out part, as registered.
+6. **Reporting:** every combination's cross-validation results are reported.
+
+**Unchanged:**
+- The evaluation population, metrics, claims, statistics and audit protocol.
+- Freezing alarm thresholds on the held-out part.
+- The rule that night_dev never selects a setting.
+- **The baselines (methods 1–6) are not tuned.** The comparison is therefore
+  "tuned learned monitors against fixed baselines", and the README says so.
+
+**Hardware:** all of this runs on NVIDIA A30 GPUs.
+
