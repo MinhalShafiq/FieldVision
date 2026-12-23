@@ -1,0 +1,56 @@
+{
+  "split": "night_sealed",
+  "split_sha256": "56435424ccdac143576c68ce3dd67f1246cf8f2e28bbb2ebb3f2a1a6e83a5f05",
+  "seed": 20230660,
+  "sample_size": 1000,
+  "agreement_size": 100,
+  "strata": {
+    "city street | 8-13": {
+      "population": 735,
+      "sampled": 245,
+      "weight": 3.0
+    },
+    "city street | <=7": {
+      "population": 572,
+      "sampled": 191,
+      "weight": 2.994764397905759
+    },
+    "city street | >=14": {
+      "population": 653,
+      "sampled": 218,
+      "weight": 2.9954128440366974
+    },
+    "highway | 8-13": {
+      "population": 236,
+      "sampled": 79,
+      "weight": 2.9873417721518987
+    },
+    "highway | <=7": {
+      "population": 461,
+      "sampled": 153,
+      "weight": 3.0130718954248366
+    },
+    "highway | >=14": {
+      "population": 114,
+      "sampled": 38,
+      "weight": 3.0
+    },
+    "residential+other | 8-13": {
+      "population": 73,
+      "sampled": 24,
+      "weight": 3.0416666666666665
+    },
+    "residential+other | <=7": {
+      "population": 59,
+      "sampled": 20,
+      "weight": 2.95
+    },
+    "residential+other | >=14": {
+      "population": 97,
+      "sampled": 32,
+      "weight": 3.03125
+    }
+  },
+  "sample_sha256": "838346d401e335dec4865fc0a3bb0bd9177ec4b4451cda3542d64eccd12ece85",
+  "agreement_sha256": "b6178e8fd471a02e8108b3715c95fe1ff8e6d85d51e7ebdd354859de90894acc"
+}
